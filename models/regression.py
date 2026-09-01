@@ -5,7 +5,7 @@ class OrdinaryLeastSquares:
         self.weights = None
 
     def _add_intercept(self, X):
-        """Adds a column of ones to the input matrix X to account for the intercept (bias)."""
+        """Adds a column of ones to the input matrix X to account for the intercept."""
         intercept = np.ones((X.shape[0], 1))
         return np.concatenate((intercept, X), axis=1)
 
@@ -15,12 +15,12 @@ class OrdinaryLeastSquares:
         """
         X_b = self._add_intercept(X)
         
-        # We need to solve the equation: (X^T * X) * w = X^T * y
+        # Normal equations: (X^T X) w = X^T y
         A = X_b.T @ X_b
         b = X_b.T @ y
         
-        # np.linalg.solve is numerically more stable and faster than explicitly 
-        # calculating the inverse with np.linalg.inv.
+        # using np.linalg.solve instead of inv() because it's numerically safer
+        # keeping the inv() line commented out just in case
         ##self.weights = np.linalg.inv(A) @ b
         self.weights = np.linalg.solve(A, b)
 
@@ -52,8 +52,8 @@ class RidgeRegression:
         # Create an identity matrix for the regularization term
         I = np.eye(n_features)
         
-        # Important: We DO NOT regularize the intercept term. 
-        # By setting the top-left element to 0, we ensure the bias is unpenalized.
+        # preventing regularization of the intercept term. Do not penalize the intercept! 
+        # zeroing out the first element leaves the bias untouched.
         I[0, 0] = 0 
         
         # We need to solve: (X^T * X + lambda * I) * w = X^T * y

@@ -31,7 +31,7 @@ def custom_train_test_split(X, y, test_size=0.2, random_state=42):
     return X[train_indices], X[test_indices], y[train_indices], y[test_indices]
 
 
-#Stability Experiment
+# Main loop to test how lambda affects error and stability
 def run_stability_experiment(X_train, y_train, X_test, y_test, lambdas):
     results = {'train_error': [], 'test_error': [], 'stability': []}
     
@@ -45,13 +45,14 @@ def run_stability_experiment(X_train, y_train, X_test, y_test, lambdas):
         
         max_deviations = []
         n_train = X_train.shape[0]
-        
+        # Leave-one-out loop to calculate prediction deviation
         for i in range(n_train):
-            X_removed = np.delete(X_train, i, axis=0)
-            y_removed = np.delete(y_train, i, axis=0)
+            # Create the subset containing n-1 samples
+            X_minus_i = np.delete(X_train, i, axis=0)
+            y_minus_i  = np.delete(y_train, i, axis=0)
             
             loo_model = RidgeRegression(lambda_reg=lam)
-            loo_model.fit(X_removed, y_removed)
+            loo_model.fit(X_minus_i, y_minus_i ) # Train on the n-1 subset
             loo_preds = loo_model.predict(X_test)
             
             max_deviations.append(np.max(np.abs(base_preds - loo_preds)))
@@ -61,7 +62,7 @@ def run_stability_experiment(X_train, y_train, X_test, y_test, lambdas):
     return results
 
 
-#Visualization and Execution
+# Helper to plot train/test error vs stability curves
 def plot_results(lambdas, results, dataset_name):
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
     
@@ -84,7 +85,12 @@ def plot_results(lambdas, results, dataset_name):
     plt.tight_layout()
     plt.show()
 
+# Helper for extension plots where lambda is locked and n or p changes
 def calculate_single_stability(X_train, y_train, X_test, lam):
+    """
+    Calculates the uniform stability (Prediction Deviation) for a single fixed lambda.
+    Unlike the main experiment which sweeps across multiple lambdas, this function focuses on a single lambda value to assess stability.
+    """
     base_model = RidgeRegression(lambda_reg=lam)
     base_model.fit(X_train, y_train)
     base_preds = base_model.predict(X_test)
@@ -93,19 +99,21 @@ def calculate_single_stability(X_train, y_train, X_test, lam):
     n_train = X_train.shape[0]
     
     for i in range(n_train):
-        X_removed = np.delete(X_train, i, axis=0)
-        y_removed = np.delete(y_train, i, axis=0)
-        
+       # Create the subset containing n-1 samples
+        X_minus_i = np.delete(X_train, i, axis=0)
+        y_minus_i = np.delete(y_train, i, axis=0)
+            
         loo_model = RidgeRegression(lambda_reg=lam)
-        loo_model.fit(X_removed, y_removed)
+        loo_model.fit(X_minus_i, y_minus_i) # Train on the n-1 subset
         loo_preds = loo_model.predict(X_test)
         
         max_deviations.append(np.max(np.abs(base_preds - loo_preds)))
         
     return np.mean(max_deviations)
 
+# Running extensions for sample size and dimensionality
 def run_extension_experiments():
-    fixed_lam = 1.0  
+    fixed_lam = 1.0  # fix lambda to see structural impacts
     
     # 1. Dataset Size Experiment (Fixed p = 20)
     sample_sizes = [40, 80, 150, 300, 600]
@@ -127,7 +135,7 @@ def run_extension_experiments():
         stab = calculate_single_stability(Xt, yt, Xte, fixed_lam)
         dim_stability.append(stab)
         
-    # Plotting the Extensions
+    # Plotting extensions side-by-side
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
     
     ax1.plot(sample_sizes, size_stability, color='blue', marker='o')
@@ -149,7 +157,7 @@ if __name__ == "__main__":
     lambdas = np.logspace(-3, 3, 20)
     
     # Synthetic Evaluation
-    X_syn, y_syn = generate_synthetic_data(n_samples=80, n_features=40, noise=1.0)
+    X_syn, y_syn = generate_synthetic_data(n_samples=50, n_features=40, noise=1.0)
     Xs_train, Xs_test, ys_train, ys_test = custom_train_test_split(X_syn, y_syn)
     syn_results = run_stability_experiment(Xs_train, ys_train, Xs_test, ys_test, lambdas)
     plot_results(lambdas, syn_results, "Synthetic Data")
@@ -160,4 +168,5 @@ if __name__ == "__main__":
     real_results = run_stability_experiment(Xr_train, yr_train, Xr_test, yr_test, lambdas)
     plot_results(lambdas, real_results, "Diabetes Data")
 
+    # Extension experiments
     run_extension_experiments()
